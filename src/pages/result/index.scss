@@ -251,3 +251,12 @@
     }
   }
 }
+
+// 隐藏的 Canvas
+.hidden-canvas {
+  position: fixed !important;
+  left: -9999px !important;
+  top: -9999px !important;
+  visibility: hidden;
+  z-index: -1;
+}

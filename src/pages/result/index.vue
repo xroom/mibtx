@@ -85,7 +85,7 @@
     <!-- 操作按钮 -->
     <view class="actions">
       <button class="share-btn" @click="shareResult">
-        分享结果
+        生成分享图片
       </button>
       <button class="restart-btn" @click="restartTest">
         重新测试
@@ -98,6 +98,15 @@
         返回首页
       </button>
     </view>
+    
+    <!-- 隐藏的 Canvas 用于生成图片 -->
+    <canvas 
+      v-if="!isH5"
+      id="result-canvas"
+      type="2d"
+      class="hidden-canvas"
+      :style="{ width: '750px', height: '1200px', position: 'fixed', left: '-9999px', top: '-9999px' }"
+    ></canvas>
   </view>
 </template>
 
@@ -106,6 +115,7 @@ import { ref, computed, onMounted } from 'vue'
 import Taro from '@tarojs/taro'
 import { DIMENSION_NAMES, TRAIT_NAMES, PERSONALITY_TYPE_NAMES } from '../../utils/constants'
 import { saveTestResult } from '../../utils/storage'
+import { shareImage } from '../../utils/imageGenerator'
 import './index.scss'
 
 export default {
@@ -120,6 +130,9 @@ export default {
       },
       scores: null
     })
+    
+    // 检测是否为 H5 环境
+    const isH5 = computed(() => process.env.TARO_ENV === 'h5')
     
     onMounted(() => {
       loadResult()
@@ -215,11 +228,24 @@ export default {
     })
 
     // 分享结果
-    const shareResult = () => {
-      Taro.showToast({
-        title: '分享功能开发中...',
-        icon: 'none'
-      })
+    const shareResult = async () => {
+      try {
+        if (!result.value.personalityType) {
+          Taro.showToast({
+            title: '结果数据不完整',
+            icon: 'none'
+          })
+          return
+        }
+        
+        await shareImage(result.value)
+      } catch (error) {
+        console.error('分享失败:', error)
+        Taro.showToast({
+          title: '分享失败，请稍后重试',
+          icon: 'none'
+        })
+      }
     }
 
     // 重新测试
@@ -248,6 +274,7 @@ export default {
       result,
       personalityTypeName,
       dimensionsData,
+      isH5,
       shareResult,
       restartTest,
       goHome
