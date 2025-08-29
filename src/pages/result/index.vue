@@ -4,7 +4,7 @@
     <view class="result-header">
       <text class="congratulations">🎉 测试完成</text>
       <view class="personality-type">
-        <text class="type-code">{{ result.personalityType }}</text>
+        <text class="type-code">{{ result.personalityType || '--' }}</text>
         <text class="type-name">{{ personalityTypeName }}</text>
       </view>
     </view>
@@ -15,7 +15,7 @@
         <text class="icon">📊</text>
         <text class="title-text">性格概述</text>
       </view>
-      <text class="summary-text">{{ result.analysis.summary }}</text>
+      <text class="summary-text">{{ result.analysis?.summary || '加载中...' }}</text>
     </view>
 
     <!-- 维度得分 -->
@@ -50,7 +50,7 @@
         <text class="title-text">优势特质</text>
       </view>
       <view class="traits-list">
-        <view class="trait-item" v-for="strength in result.analysis.strengths" :key="strength">
+        <view class="trait-item" v-for="strength in (result.analysis?.strengths || [])" :key="strength">
           <text class="trait-text">{{ strength }}</text>
         </view>
       </view>
@@ -63,7 +63,7 @@
         <text class="title-text">发展建议</text>
       </view>
       <view class="suggestions-list">
-        <view class="suggestion-item" v-for="suggestion in result.analysis.suggestions" :key="suggestion">
+        <view class="suggestion-item" v-for="suggestion in (result.analysis?.suggestions || [])" :key="suggestion">
           <text class="suggestion-text">• {{ suggestion }}</text>
         </view>
       </view>
@@ -76,7 +76,7 @@
         <text class="title-text">职业建议</text>
       </view>
       <view class="career-list">
-        <view class="career-item" v-for="career in result.analysis.careerAdvice" :key="career">
+        <view class="career-item" v-for="career in (result.analysis?.careerAdvice || [])" :key="career">
           <text class="career-text">{{ career }}</text>
         </view>
       </view>
@@ -110,7 +110,16 @@ import './index.scss'
 
 export default {
   setup() {
-    const result = ref({})
+    const result = ref({
+      personalityType: '',
+      analysis: {
+        summary: '',
+        strengths: [],
+        suggestions: [],
+        careerAdvice: []
+      },
+      scores: null
+    })
     
     onMounted(() => {
       loadResult()
@@ -122,9 +131,16 @@ export default {
         const router = Taro.getCurrentInstance().router
         const resultParam = router.params.result
         if (resultParam) {
-          result.value = JSON.parse(decodeURIComponent(resultParam))
-          // 保存结果到本地
-          saveTestResult(result.value)
+          const parsedResult = JSON.parse(decodeURIComponent(resultParam))
+          
+          // 验证数据完整性
+          if (parsedResult && parsedResult.analysis && parsedResult.personalityType && parsedResult.scores) {
+            result.value = parsedResult
+            // 保存结果到本地
+            saveTestResult(result.value)
+          } else {
+            throw new Error('结果数据不完整')
+          }
         } else {
           throw new Error('结果数据不存在')
         }
@@ -142,7 +158,7 @@ export default {
 
     // 人格类型名称
     const personalityTypeName = computed(() => {
-      return PERSONALITY_TYPE_NAMES[result.value.personalityType] || '未知类型'
+      return PERSONALITY_TYPE_NAMES[result.value.personalityType] || '加载中...'
     })
 
     // 维度数据处理
@@ -150,6 +166,10 @@ export default {
       if (!result.value.scores) return {}
       
       const scores = result.value.scores
+      // 安全检查所有必需属性
+      if (!scores.motivation || !scores.information || !scores.behavior || !scores.thinking) {
+        return {}
+      }
       return {
         motivation: {
           name: DIMENSION_NAMES.motivation,
